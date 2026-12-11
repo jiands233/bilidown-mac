@@ -12,7 +12,8 @@ struct BilidownMacApp: App {
                 .environmentObject(downloadStore)
                 .frame(minWidth: 760, minHeight: 560)
         }
-        .defaultSize(width: 880, height: 620)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 860, height: 610)
         .commands {
             CommandGroup(replacing: .newItem) {}
         }

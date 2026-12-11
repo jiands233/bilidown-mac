@@ -16,35 +16,39 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            AppBackgroundView()
             WindowIconInstaller(iconStyle: iconStyle)
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
 
+            // Exact original layout: Header -> Options Panel -> Download Button + Status -> Log
             VStack(alignment: .leading, spacing: 22) {
                 HeaderView(iconStyle: iconStyle)
 
-                VStack(alignment: .leading, spacing: 16) {
-                    LinkInputView(url: $store.videoURL)
-                    DownloadOptionsView(
-                        outputDirectory: store.outputDirectory,
-                        quality: $store.quality,
-                        iconStylePreference: $iconStylePreferenceRaw,
-                        useChromeCookies: $store.useChromeCookies,
-                        chooseOutputDirectory: store.chooseOutputDirectory
-                    )
+                FrostedInsetPanel(cornerRadius: BDLGRadius.xl) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        LinkInputView(url: $store.videoURL)
+
+                        DownloadOptionsView(
+                            outputDirectory: store.outputDirectory,
+                            quality: $store.quality,
+                            iconStylePreference: Binding(
+                                get: { iconStylePreference },
+                                set: { iconStylePreferenceRaw = $0.rawValue }
+                            ),
+                            useChromeCookies: $store.useChromeCookies,
+                            chooseOutputDirectory: store.chooseOutputDirectory
+                        )
+                    }
+                    .padding(16)
                 }
-                .glassPanel(cornerRadius: 22)
 
                 HStack(spacing: 14) {
-                    Button {
-                        store.download()
-                    } label: {
-                        Label(store.state.isRunning ? "下载中..." : "下载视频", systemImage: "arrow.down.circle.fill")
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .disabled(!store.canDownload)
+                    FrostedPrimaryButton(
+                        title: store.state.isRunning ? "下载中..." : "下载视频",
+                        systemImage: "arrow.down.circle.fill",
+                        isDisabled: !store.canDownload,
+                        action: store.download
+                    )
 
                     StatusView(state: store.state)
 
@@ -53,17 +57,22 @@ struct ContentView: View {
 
                 LogView(text: store.logText)
             }
-            .padding(28)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .stroke(.white.opacity(0.55), lineWidth: 1)
-            }
-            .shadow(color: .black.opacity(0.10), radius: 32, y: 18)
-            .padding(.horizontal, 24)
-            .padding(.top, 38)
-            .padding(.bottom, 24)
+            .padding(.horizontal, 28)
+            .padding(.top, 42)
+            .padding(.bottom, 26)
         }
+        .frostedLiquidGlassWindowShell(
+            cornerRadius: BDLGRadius.xxxxl,
+            feather: FrostedFeatherParameters(
+                startOpacityLight: 0.54,
+                floorOpacityLight: 0.04,
+                startOpacityDark: 0.44,
+                floorOpacityDark: 0.04,
+                anchorLength: 0.16,
+                featherLength: 0.68,
+                curvePower: 1.55
+            )
+        )
         .onAppear {
             AppIconProvider.installAsApplicationIcon(style: iconStyle)
         }
@@ -77,31 +86,7 @@ struct ContentView: View {
     }
 }
 
-private struct AppBackgroundView: View {
-    var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [
-                    Color(nsColor: .windowBackgroundColor),
-                    Color(red: 0.90, green: 0.95, blue: 1.0)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-
-            LinearGradient(
-                colors: [
-                    .blue.opacity(0.10),
-                    .clear,
-                    .white.opacity(0.30)
-                ],
-                startPoint: .bottomLeading,
-                endPoint: .topTrailing
-            )
-        }
-        .ignoresSafeArea()
-    }
-}
+// MARK: - Header (Original Layout)
 
 private struct HeaderView: View {
     let iconStyle: AppIconStyle
@@ -111,7 +96,7 @@ private struct HeaderView: View {
             Image(nsImage: AppIconProvider.image(style: iconStyle))
                 .resizable()
                 .frame(width: 68, height: 68)
-                .shadow(color: .blue.opacity(0.16), radius: 10, y: 5)
+                .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Bilidown Mac")
@@ -123,24 +108,47 @@ private struct HeaderView: View {
     }
 }
 
+// MARK: - Link Input (Original Layout)
+
 private struct LinkInputView: View {
     @Binding var url: String
+    @FocusState private var isFocused: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: BDLGRadius.sm, style: .continuous)
+
         VStack(alignment: .leading, spacing: 8) {
             Text("视频链接")
                 .font(.headline)
+
             TextField("https://www.bilibili.com/video/BV...", text: $url)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.plain)
                 .font(.system(size: 14, design: .monospaced))
+                .focused($isFocused)
+                .padding(.horizontal, 12)
+                .frame(height: BDLGControlHeight.md)
+                .background(
+                    shape.fill(colorScheme == .dark ? Color.black.opacity(0.24) : Color.white.opacity(0.62))
+                )
+                .overlay {
+                    shape.strokeBorder(
+                        isFocused
+                            ? Color.accentColor.opacity(0.70)
+                            : (colorScheme == .dark ? Color.white.opacity(0.12) : Color.black.opacity(0.10)),
+                        lineWidth: isFocused ? 1.25 : 0.5
+                    )
+                }
         }
     }
 }
 
+// MARK: - Download Options (Original Layout)
+
 private struct DownloadOptionsView: View {
     let outputDirectory: URL
     @Binding var quality: DownloadQuality
-    @Binding var iconStylePreference: String
+    @Binding var iconStylePreference: IconStylePreference
     @Binding var useChromeCookies: Bool
     let chooseOutputDirectory: () -> Void
 
@@ -149,6 +157,7 @@ private struct DownloadOptionsView: View {
             GridRow {
                 Text("保存位置")
                     .font(.headline)
+
                 HStack(spacing: 10) {
                     Text(outputDirectory.path)
                         .lineLimit(1)
@@ -156,19 +165,19 @@ private struct DownloadOptionsView: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Button("选择文件夹", action: chooseOutputDirectory)
+                    FrostedSecondaryButton(title: "选择文件夹", action: chooseOutputDirectory)
                 }
             }
 
             GridRow {
                 Text("清晰度")
                     .font(.headline)
-                Picker("清晰度", selection: $quality) {
-                    ForEach(DownloadQuality.allCases) { quality in
-                        Text(quality.label).tag(quality)
-                    }
-                }
-                .pickerStyle(.segmented)
+
+                FrostedSegmentedControl(
+                    options: DownloadQuality.allCases,
+                    selection: $quality,
+                    label: { $0.label }
+                )
                 .frame(maxWidth: 360)
             }
 
@@ -182,17 +191,19 @@ private struct DownloadOptionsView: View {
             GridRow {
                 Text("App 图标")
                     .font(.headline)
-                Picker("App 图标", selection: $iconStylePreference) {
-                    ForEach(IconStylePreference.allCases) { preference in
-                        Text(preference.label).tag(preference.rawValue)
-                    }
-                }
-                .pickerStyle(.segmented)
+
+                FrostedSegmentedControl(
+                    options: IconStylePreference.allCases,
+                    selection: $iconStylePreference,
+                    label: { $0.label }
+                )
                 .frame(maxWidth: 360)
             }
         }
     }
 }
+
+// MARK: - Status View (Original Layout)
 
 private struct StatusView: View {
     let state: DownloadState
@@ -203,10 +214,12 @@ private struct StatusView: View {
             Text("准备就绪")
                 .foregroundStyle(.secondary)
         case .running:
-            ProgressView()
-                .controlSize(.small)
-            Text("正在调用下载器")
-                .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ProgressView()
+                    .controlSize(.small)
+                Text("正在调用下载器")
+                    .foregroundStyle(.secondary)
+            }
         case .succeeded(let message):
             Label(message, systemImage: "checkmark.circle.fill")
                 .foregroundStyle(.green)
@@ -221,6 +234,8 @@ private struct StatusView: View {
     }
 }
 
+// MARK: - Log View (Original Layout)
+
 private struct LogView: View {
     let text: String
 
@@ -228,40 +243,18 @@ private struct LogView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("日志")
                 .font(.headline)
-            ScrollView {
-                Text(text.isEmpty ? "下载日志会显示在这里。" : text)
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(text.isEmpty ? .tertiary : .secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-                    .padding(12)
-            }
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(.white.opacity(0.45), lineWidth: 1)
+
+            FrostedInsetPanel(cornerRadius: BDLGRadius.lg, moreTransparent: true) {
+                ScrollView {
+                    Text(text.isEmpty ? "下载日志会显示在这里。" : text)
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(text.isEmpty ? .tertiary : .secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                        .padding(12)
+                }
             }
             .frame(minHeight: 140)
         }
-    }
-}
-
-private struct GlassPanelModifier: ViewModifier {
-    let cornerRadius: CGFloat
-
-    func body(content: Content) -> some View {
-        content
-            .padding(16)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(.white.opacity(0.48), lineWidth: 1)
-            }
-    }
-}
-
-private extension View {
-    func glassPanel(cornerRadius: CGFloat) -> some View {
-        modifier(GlassPanelModifier(cornerRadius: cornerRadius))
     }
 }
